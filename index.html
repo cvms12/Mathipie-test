@@ -2937,13 +2937,9 @@
     }
 
     async function fetchGradeTopicQuestion(grade, unit, skill) {
-      try {
-        return await generateTopicSpecificOnlineQuestion(grade, unit, skill);
-      } catch (err) {
-        const fallback = skill.generate();
-        fallback.sourceLabel = `MathiPie is working for you! • Grade ${grade} (${skill.code})`;
-        return fallback;
-      }
+      const q = skill.generate();
+      q.sourceLabel = `MathiPie is working for you! • Grade ${grade} (${skill.code})`;
+      return q;
     }
 
     // =========================================================================
@@ -3210,18 +3206,18 @@
     // =========================================================================
     // 8. LIVE QUESTION GENERATOR & ANSWER SUBMISSION
     // =========================================================================
+    let latestQuestionRequestId = 0;
+
     async function loadNewQuestion(playSound = false) {
+      const reqId = ++latestQuestionRequestId;
       if (playSound) SoundFX.playClick();
       const { grade, unit, skill } = findSkillContext(state.currentSkillId);
       const apiBadge = document.getElementById('apiSourceBadge');
 
       let q;
       if (state.appMode === 'mathipie') {
-        document.getElementById('questionPromptText').innerHTML = `Preparing Grade ${grade} • <strong>${skill.title}</strong>...`;
-        document.getElementById('mathPromptDisplay').innerHTML = `<span class="text-sm font-sans font-semibold text-indigo-600 animate-pulse">MathiPie is working for you!</span>`;
-        document.getElementById('feedbackAndSolutionSection').classList.add('hidden');
-        document.getElementById('hintPanel').classList.add('hidden');
         q = await fetchGradeTopicQuestion(grade, unit, skill);
+        if (reqId !== latestQuestionRequestId) return;
         apiBadge.textContent = `● ${q.sourceLabel || 'MathiPie is working for you!'}`;
         apiBadge.classList.remove('hidden');
         apiBadge.classList.add('inline-flex');
