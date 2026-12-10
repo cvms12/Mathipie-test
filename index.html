@@ -718,9 +718,14 @@
     }
 
     function randNonZero(min, max) {
+      if (min === 0 && max === 0) return 1;
       let n = 0;
-      while (n === 0) n = randInt(min, max);
-      return n;
+      let guard = 0;
+      while (n === 0 && guard < 100) {
+        n = randInt(min, max);
+        guard++;
+      }
+      return n || 1;
     }
 
     function pick(arr) {
@@ -2711,13 +2716,25 @@
     }
 
     async function callNewtonCas(operation, expression) {
-      const url = `https://newton.now.sh/api/v2/${operation}/${encodeURIComponent(expression)}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('Newton CAS network error');
-      const data = await res.json();
-      const result = String(data.result || '').trim();
-      if (!result || result.toLowerCase().includes('error')) throw new Error('Invalid Newton result');
-      return result;
+      const cleanedExpr = expression
+        .replace(/\+\-/g, '-')
+        .replace(/\-\-/g, '+')
+        .replace(/\+\+/g, '+');
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 3000);
+
+      try {
+        const url = `https://newton.now.sh/api/v2/${operation}/${encodeURIComponent(cleanedExpr)}`;
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) throw new Error('Newton CAS network error');
+        const data = await res.json();
+        const result = String(data.result || '').trim();
+        if (!result || result.toLowerCase().includes('error')) throw new Error('Invalid Newton result');
+        return result;
+      } finally {
+        clearTimeout(timeoutId);
+      }
     }
 
     async function generateTopicSpecificOnlineQuestion(grade, unit, skill) {
